@@ -1,0 +1,93 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("BUYER") // ADMIN | SELLER | BUYER
+  status    String   @default("ACTIVE") // ACTIVE | SUSPENDED
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  raffles       Raffle[]
+  orders        Order[]
+  raffleNumbers RaffleNumber[]
+}
+
+model Raffle {
+  id             String   @id @default(cuid())
+  title          String
+  description    String   @db.Text
+  slug           String   @unique
+  pricePerNumber Float
+  totalNumbers   Int
+  status         String   @default("DRAFT") // DRAFT | ACTIVE | PAUSED | CLOSED | DRAWN
+  images         String   @default("[]") @db.Text
+  commissionRate Float    @default(10) // Platform commission %
+  drawnNumber    Int?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  ownerId String
+  owner   User   @relation(fields: [ownerId], references: [id])
+
+  numbers RaffleNumber[]
+  orders  Order[]
+
+  @@index([ownerId])
+  @@index([slug])
+  @@index([status])
+}
+
+model RaffleNumber {
+  id            String    @id @default(cuid())
+  number        Int
+  status        String    @default("AVAILABLE") // AVAILABLE | RESERVED | SOLD
+  reservedUntil DateTime?
+  createdAt     DateTime  @default(now())
+
+  raffleId String
+  raffle   Raffle @relation(fields: [raffleId], references: [id], onDelete: Cascade)
+
+  buyerId String?
+  buyer   User?   @relation(fields: [buyerId], references: [id])
+
+  orderId String?
+  order   Order?  @relation(fields: [orderId], references: [id])
+
+  @@unique([raffleId, number])
+  @@index([raffleId, status])
+  @@index([reservedUntil])
+}
+
+model Order {
+  id            String   @id @default(cuid())
+  buyerName     String
+  buyerPhone    String
+  totalAmount   Float
+  platformFee   Float    @default(0) // Commission amount taken by platform
+  status        String   @default("PENDING") // PENDING | PAID | CANCELLED
+  paymentMethod String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  raffleId String
+  raffle   Raffle @relation(fields: [raffleId], references: [id], onDelete: Cascade)
+
+  buyerId String?
+  buyer   User?   @relation(fields: [buyerId], references: [id])
+
+  numbers RaffleNumber[]
+
+  @@index([raffleId])
+  @@index([buyerId])
+  @@index([status])
+}
